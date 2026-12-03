@@ -10,10 +10,19 @@
     "cf-typegen": "wrangler types"
   },
   "devDependencies": {
-    "@cloudflare/vitest-plugin": "^1.4.3",
+    "@cloudflare/vitest-plugin": "^0.0.0",
     "@types/node": "^26.6.11",
     "typescript": "^5.5.2",
     "vitest": "~5.0.3",
     "wrangler": "^4.170.0"
+  },
+  "dependencies": {
+    "hono": "^4.13.23"
+  },
+  "allowScripts": {
+    "esbuild@0.28.2": true,
+    "esbuild@0.17.19": true,
+    "sharp@0.33.5": true,
+    "workerd@1.20250718.0": true
   }
 }

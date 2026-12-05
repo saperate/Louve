@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project version="4">
+  <component name="DataSourceManagerImpl" format="xml" multifile-model="true">
+    <data-source source="LOCAL" name="bb1db8bb7c5e673dfca6e0fb6a29a03c2187931ab489a50d3cba3ae571e3462d.sqlite" uuid="93f7ae60-e2d5-40f4-bb42-deee1edca408">
+      <driver-ref>sqlite.xerial</driver-ref>
+      <synchronize>true</synchronize>
+      <jdbc-driver>org.sqlite.JDBC</jdbc-driver>
+      <jdbc-url>jdbc:sqlite:$PROJECT_DIR$/.wrangler/state/v3/d1/miniflare-D1DatabaseObject/bb1db8bb7c5e673dfca6e0fb6a29a03c2187931ab489a50d3cba3ae571e3462d.sqlite</jdbc-url>
+      <working-dir>$ProjectFileDir$</working-dir>
+    </data-source>
+  </component>
+</project>

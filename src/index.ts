@@ -129,7 +129,7 @@ app.post('/api/add_user_to_group', async (c) => {
 
 		return c.json({ group_name: group.group_name }, 200);
 	} catch (err) {
-		return c.json({ error: `Failed to add user to group ${err}` }, 500);
+		return c.json({ error: `Failed to add user to group` }, 500);
 	}
 });
 
@@ -152,16 +152,16 @@ app.post('/api/kick_user_from_group', async (c) => {
 		let user_groups = (await user_query.run()).results[0];
 		user_groups = JSON.parse(user_groups.groups)
 
-		if (user_groups == undefined || group.group_name in user_groups) {
-			return c.json({ error: `Failed to add user to group : user is non existent or already in group` }, 400);
+		if (user_groups == undefined || !(group.group_name in user_groups)) {
+			return c.json({ error: `Failed to kick user from group : user is non existent or not in group` }, 400);
 		}
 
 		if (!await bcrypt.compare(group_password, group.group_password)){
-			return c.json({ error: `Failed to add user to group` }, 400);
+			return c.json({ error: `Failed to kick user from group` }, 400);
 		}
 		let new_score = JSON.parse(group.scores)
-		new_score[user_id] = 0
-		user_groups[group.group_name] = group.group_id;
+		delete new_score[user_id]
+		delete user_groups[group.group_name]
 
 		const group_update = c.env.DB.prepare(
 			`UPDATE groups SET scores = \?1 WHERE group_id = \?2`)
@@ -174,7 +174,7 @@ app.post('/api/kick_user_from_group', async (c) => {
 
 		return c.json({ group_name: group.group_name }, 200);
 	} catch (err) {
-		return c.json({ error: `Failed to add user to group ${err}` }, 500);
+		return c.json({ error: `Failed to kick user from group` }, 500);
 	}
 });
 

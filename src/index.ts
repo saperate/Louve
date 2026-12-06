@@ -181,7 +181,45 @@ app.post('/api/kick_user_from_group', async (c) => {
 // Creates a transaction and updates the relevant group using the group_id
 // user_id (the one whose score will change), author_id, reason (optional) and the amount
 app.post('/api/create_transaction', async (c) => {
-	return c.text('/api/all endpoint');
+	try {
+		let { group_id, user_id, author_id, reason, amount } = await c.req.json();
+		if (group_id == undefined || author_id == undefined || user_id == undefined || !id_pattern.test(group_id) || !id_pattern.test(user_id) || !id_pattern.test(author_id) || isNaN(amount)) {
+			return c.json({ error: `Failed to create transaction` }, 400);
+		}
+
+		const group_query = c.env.DB.prepare(`SELECT * FROM groups WHERE group_id = \?1`).bind(group_id);
+		let group = (await group_query.run()).results[0];
+
+		if(group == undefined){
+			return c.json({ error: `Failed to create transaction : group does not exist` }, 400);
+		}
+
+		const user_query = c.env.DB.prepare(`SELECT groups FROM users WHERE user_id = \? LIMIT 1`).bind(user_id);
+		let user_groups = (await user_query.run()).results[0];
+		user_groups = JSON.parse(user_groups.groups)
+
+		if (user_groups == undefined || !(group.group_name in user_groups)) {
+			return c.json({ error: `Failed to create transaction : user is non existent or not in group` }, 400);
+		}
+
+		let new_score = JSON.parse(group.scores)
+		 new_score[user_id] = new_score[user_id] + amount
+		let uuid = uuidv7();
+
+		const group_update = c.env.DB.prepare(
+			`UPDATE groups SET scores = \?1 WHERE group_id = \?2`)
+			.bind(JSON.stringify(new_score), group.group_id);
+		await group_update.run();
+
+		const create_transaction = c.env.DB.prepare(`INSERT INTO
+    transactions(transaction_id, group_id, user_id, author_id, reason, amount) VALUES (\?1, \?2, \?3, \?4, \?5, \?6)`)
+			.bind(uuid, group_id, user_id, author_id, reason == undefined ? "" : reason, amount);
+		await create_transaction.run();
+
+		return c.json({ transaction_id: uuid }, 200);
+	} catch (err) {
+		return c.json({ error: `Failed to create transaction` }, 500);
+	}
 });
 
 // Links a user to a discord user_id with a user_id and a discord user_id. Useful if it was not previously done by create_user

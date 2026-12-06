@@ -34,12 +34,12 @@ app.post('/api/create_user', async (c) => {
 
 		const user_insert = c.env.DB.prepare(
 			`INSERT INTO users (user_id, display_name, password)
-	   VALUES (\'${uuid}\', \'${display_name}\', \`\`)`).bind(1, hashed_password);
+	   VALUES (\?1, \?2, \?3)`).bind(uuid, display_name, hashed_password);
 		await user_insert.run();
 
 		if (discord_user_id != undefined) {
 			const insert_user_discord = c.env.DB.prepare(`INSERT INTO discord_integration (discord_user_id, user_id)
-						   VALUES (${discord_user_id}, ${uuid})`);
+						   VALUES (\?1, \?2`).bind(discord_user_id, uuid);
 			await insert_user_discord.run();
 		}
 		return c.json({ user_id: uuid }, 200);
@@ -52,7 +52,7 @@ app.post('/api/create_user', async (c) => {
 app.post('/api/create_group', async (c) => {
 	try {
 		let { group_name, group_password, user_id } = await c.req.json();
-		if (group_name == undefined || group_password == undefined || user_id == undefined || !name_pattern.test(group_name) || !id_pattern.test(user_id)) {
+		if (group_name == undefined || group_password == undefined || user_id == undefined || !id_pattern.test(group_name) || !id_pattern.test(user_id)) {
 			return c.json({ error: `Failed to create group` }, 400);
 		}
 
@@ -63,19 +63,17 @@ app.post('/api/create_group', async (c) => {
 		const groups = JSON.parse(results[0].groups);
 
 		if (groups == undefined || group_name in groups) {
-			return c.json({ error: `Failed to create group 2` }, 400);
+			return c.json({ error: `Failed to create group` }, 400);
 		}
 
 		let hashed_password = await bcrypt.hash(group_password, 10);
 		let uuid = uuidv7();
 		let score = `{ \"${user_id}\": \"0\" }`;
 		groups[group_name] = uuid;
-		console.log(hashed_password)
 
 		const group_insert = c.env.DB.prepare(
 			`INSERT INTO groups(group_id, group_name, group_password, scores) VALUES (\?1, \?2, \?3, \?4)`)
 			.bind(uuid, group_name, hashed_password, score);
-		console.log(group_insert)
 		await group_insert.run();
 
 		const user_update = c.env.DB.prepare(
@@ -92,12 +90,92 @@ app.post('/api/create_group', async (c) => {
 // Adds a user to a group using the group_id, group_password and the user_id
 // Throws an error if the user is already part of a group of the same name, or if the group does not exist
 app.post('/api/add_user_to_group', async (c) => {
-	return c.text('/api/all endpoint');
+	try {
+		let { group_id, group_password, user_id } = await c.req.json();
+		if (group_id == undefined || group_password == undefined || user_id == undefined || !id_pattern.test(group_id) || !id_pattern.test(user_id)) {
+			return c.json({ error: `Failed to add user to group` }, 400);
+		}
+
+		const group_query = c.env.DB.prepare(`SELECT * FROM groups WHERE group_id = \?1`).bind(group_id);
+		let group = (await group_query.run()).results[0];
+
+		if(group == undefined){
+			return c.json({ error: `Failed to add user to group : group does not exist` }, 400);
+		}
+
+		const user_query = c.env.DB.prepare(`SELECT groups FROM users WHERE user_id = \? LIMIT 1`).bind(user_id);
+		let user_groups = (await user_query.run()).results[0];
+		user_groups = JSON.parse(user_groups.groups)
+
+		if (user_groups == undefined || group.group_name in user_groups) {
+			return c.json({ error: `Failed to add user to group : user is non existent or already in group` }, 400);
+		}
+
+		if (!await bcrypt.compare(group_password, group.group_password)){
+			return c.json({ error: `Failed to add user to group` }, 400);
+		}
+		let new_score = JSON.parse(group.scores)
+		new_score[user_id] = 0
+		user_groups[group.group_name] = group.group_id;
+
+		const group_update = c.env.DB.prepare(
+			`UPDATE groups SET scores = \?1 WHERE group_id = \?2`)
+			.bind(JSON.stringify(new_score), group.group_id);
+		await group_update.run();
+
+		const user_update = c.env.DB.prepare(`UPDATE users SET groups = \?1 WHERE user_id = \?2`)
+			.bind(JSON.stringify(user_groups), user_id);
+		await user_update.run();
+
+		return c.json({ group_name: group.group_name }, 200);
+	} catch (err) {
+		return c.json({ error: `Failed to add user to group ${err}` }, 500);
+	}
 });
 
-// kicks a user from a group using the group_id and the user_id
+// kicks a user from a group using the group_id, group_password and the user_id
 app.post('/api/kick_user_from_group', async (c) => {
-	return c.text('/api/all endpoint');
+	try {
+		let { group_id, group_password, user_id } = await c.req.json();
+		if (group_id == undefined || group_password == undefined || user_id == undefined || !id_pattern.test(group_id) || !id_pattern.test(user_id)) {
+			return c.json({ error: `Failed to kick user from group` }, 400);
+		}
+
+		const group_query = c.env.DB.prepare(`SELECT * FROM groups WHERE group_id = \?1`).bind(group_id);
+		let group = (await group_query.run()).results[0];
+
+		if(group == undefined){
+			return c.json({ error: `Failed to kick user from group : group does not exist` }, 400);
+		}
+
+		const user_query = c.env.DB.prepare(`SELECT groups FROM users WHERE user_id = \? LIMIT 1`).bind(user_id);
+		let user_groups = (await user_query.run()).results[0];
+		user_groups = JSON.parse(user_groups.groups)
+
+		if (user_groups == undefined || group.group_name in user_groups) {
+			return c.json({ error: `Failed to add user to group : user is non existent or already in group` }, 400);
+		}
+
+		if (!await bcrypt.compare(group_password, group.group_password)){
+			return c.json({ error: `Failed to add user to group` }, 400);
+		}
+		let new_score = JSON.parse(group.scores)
+		new_score[user_id] = 0
+		user_groups[group.group_name] = group.group_id;
+
+		const group_update = c.env.DB.prepare(
+			`UPDATE groups SET scores = \?1 WHERE group_id = \?2`)
+			.bind(JSON.stringify(new_score), group.group_id);
+		await group_update.run();
+
+		const user_update = c.env.DB.prepare(`UPDATE users SET groups = \?1 WHERE user_id = \?2`)
+			.bind(JSON.stringify(user_groups), user_id);
+		await user_update.run();
+
+		return c.json({ group_name: group.group_name }, 200);
+	} catch (err) {
+		return c.json({ error: `Failed to add user to group ${err}` }, 500);
+	}
 });
 
 // Creates a transaction and updates the relevant group using the group_id

@@ -316,9 +316,9 @@ app.get('/api/get_user_info', async (c) => {
 			return c.json({ error: `Failed to get user info` }, 400);
 		}
 
-		const group_query = c.env.DB.prepare(`SELECT * FROM users WHERE user_id = \?1`)
+		const user_query = c.env.DB.prepare(`SELECT * FROM users WHERE user_id = \?1`)
 			.bind(user_id);
-		let user = (await group_query.run()).results[0];
+		let user = (await user_query.run()).results[0];
 		if(user == undefined){
 			return c.json({ error: `Failed to get user info` }, 400);
 		}
@@ -332,10 +332,30 @@ app.get('/api/get_user_info', async (c) => {
 
 // Links a user to a discord user_id with a user_id and a discord user_id. Useful if it was not previously done by create_user
 app.post('/api/discord/link_user', async (c) => {
-	return c.text('/api/all endpoint');
+	try {
+		let { user_id, discord_id } = await c.req.json();
+		if (user_id == undefined || !id_pattern.test(user_id) || isNaN(discord_id)) {
+			return c.json({ error: `Failed to link user to discord account` }, 400);
+		}
+
+		const link_check_query = c.env.DB.prepare(`SELECT * FROM discord_integration WHERE user_id = \?1`)
+			.bind(user_id);
+		let link = (await link_check_query.run()).results[0];
+		if(link != undefined){
+			return c.json({ error: `Failed to link user to discord account : user is already linked` }, 400);
+		}
+		const link_query = c.env.DB.prepare(`INSERT INTO discord_integration(user_id, discord_user_id) VALUES (\?1, \?2)`)
+			.bind(user_id, discord_id)
+		await link_query.run()
+
+		return c.json({}, 200);
+	} catch (err) {
+		return c.json({ error: `Failed to link user to discord account` }, 500);
+	}
 });
 
-app.get('/api/discord/get_id', async (c) => {
+// Returns the user_id and default group_id using the discord_id
+app.get('/api/discord/get_user_info', async (c) => {
 	return c.text('/api/all endpoint');
 });
 
@@ -346,6 +366,5 @@ app.post('/api/discord/set_user_default_group', async (c) => {
 
 //TODO reset group password endpoint
 //TODO reset password endpoint
-//TODO convert everything to binds
 
 export default app;

@@ -377,7 +377,20 @@ app.get('/api/discord/get_link_user_info', async (c) => {
 
 // Sets the default group for a user on discord using the discord_id and the group_id
 app.post('/api/discord/set_user_default_group', async (c) => {
-	return c.text('/api/all endpoint');
+	try {
+		let { discord_id, group_id } = await c.req.json();
+		if (group_id == undefined || !id_pattern.test(group_id) || isNaN(discord_id)) {
+			return c.json({ error: `Failed to set user default group` }, 400);
+		}
+
+		const link_query = c.env.DB.prepare(`UPDATE discord_integration SET default_group_id = \?1 WHERE discord_user_id = \?2`)
+			.bind(group_id, discord_id);
+		await link_query.run()
+
+		return c.json({}, 200);
+	} catch (err) {
+		return c.json({ error: `Failed to set user default group` }, 500);
+	}
 });
 
 //TODO reset group password endpoint

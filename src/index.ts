@@ -344,8 +344,8 @@ app.post('/api/discord/link_user', async (c) => {
 		if(link != undefined){
 			return c.json({ error: `Failed to link user to discord account : user is already linked` }, 400);
 		}
-		const link_query = c.env.DB.prepare(`INSERT INTO discord_integration(user_id, discord_user_id) VALUES (\?1, \?2)`)
-			.bind(user_id, discord_id)
+		const link_query = c.env.DB.prepare(`INSERT INTO discord_integration(discord_user_id, user_id) VALUES (\?1, \?2)`)
+			.bind(discord_id, user_id)
 		await link_query.run()
 
 		return c.json({}, 200);
@@ -355,8 +355,24 @@ app.post('/api/discord/link_user', async (c) => {
 });
 
 // Returns the user_id and default group_id using the discord_id
-app.get('/api/discord/get_user_info', async (c) => {
-	return c.text('/api/all endpoint');
+app.get('/api/discord/get_link_user_info', async (c) => {
+	try {
+		let { discord_id } = await c.req.json();
+		if (isNaN(discord_id)) {
+			return c.json({ error: `Failed to get user info from discord_id` }, 400);
+		}
+
+		const link_query = c.env.DB.prepare(`SELECT * FROM discord_integration WHERE discord_user_id = \?1`)
+			.bind(discord_id);
+		let link = (await link_query.run()).results[0];
+		if(link == undefined){
+			return c.json({ error: `Failed to get user info from discord_id` }, 400);
+		}
+
+		return c.json(link, 200);
+	} catch (err) {
+		return c.json({ error: `Failed to get user info from discord_id` }, 500);
+	}
 });
 
 // Sets the default group for a user on discord using the discord_id and the group_id

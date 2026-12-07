@@ -22,10 +22,10 @@ CREATE TABLE IF NOT EXISTS `users`
 /* Used to find a user_id from a discord user_id */
 CREATE TABLE IF NOT EXISTS `discord_integration`
 (
-	`user_id`          VARCHAR(36) NOT NULL,
 	`discord_user_id`  INTEGER     NOT NULL,
+	`user_id`          VARCHAR(36) NOT NULL,
 	`default_group_id` VARCHAR(36), /* Makes it simpler to use slash commands */
-	PRIMARY KEY (`user_id`)
+	PRIMARY KEY (`discord_user_id`)
 );
 
 /* Contains the groups a user can be in. Each group stores the score for its registered users */

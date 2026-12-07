@@ -268,10 +268,10 @@ app.get('/api/get_user_score', async (c) => {
 			return c.json({ error: `Failed to get user score` }, 400);
 		}
 
-		const transaction_query = c.env.DB.prepare(`SELECT * FROM groups
+		const group_query = c.env.DB.prepare(`SELECT * FROM groups
          WHERE group_id = \?1`)
 			.bind(group_id);
-		let group = (await transaction_query.run()).results[0];
+		let group = (await group_query.run()).results[0];
 		if(group == undefined){
 			return c.json({ error: `Failed to get user score` }, 400);
 		}
@@ -288,7 +288,24 @@ app.get('/api/get_user_score', async (c) => {
 
 // Returns a group's information using the group_id
 app.get('/api/get_group_info', async (c) => {
-	return c.text('/api/all endpoint');
+	try {
+		let { group_id } = await c.req.json();
+		if (group_id == undefined || !id_pattern.test(group_id)) {
+			return c.json({ error: `Failed to get group info` }, 400);
+		}
+
+		const group_query = c.env.DB.prepare(`SELECT * FROM groups WHERE group_id = \?1`)
+			.bind(group_id);
+		let group = (await group_query.run()).results[0];
+		if(group == undefined){
+			return c.json({ error: `Failed to get group info` }, 400);
+		}
+		delete group.group_password
+
+		return c.json({"group" : group }, 200);
+	} catch (err) {
+		return c.json({ error: `Failed to get user score` }, 500);
+	}
 });
 
 // Returns a user's information (excluding scores) using the user_id

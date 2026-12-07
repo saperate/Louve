@@ -304,13 +304,30 @@ app.get('/api/get_group_info', async (c) => {
 
 		return c.json({"group" : group }, 200);
 	} catch (err) {
-		return c.json({ error: `Failed to get user score` }, 500);
+		return c.json({ error: `Failed to get group info` }, 500);
 	}
 });
 
 // Returns a user's information (excluding scores) using the user_id
 app.get('/api/get_user_info', async (c) => {
-	return c.text('/api/all endpoint');
+	try {
+		let { user_id } = await c.req.json();
+		if (user_id == undefined || !id_pattern.test(user_id)) {
+			return c.json({ error: `Failed to get user info` }, 400);
+		}
+
+		const group_query = c.env.DB.prepare(`SELECT * FROM users WHERE user_id = \?1`)
+			.bind(user_id);
+		let user = (await group_query.run()).results[0];
+		if(user == undefined){
+			return c.json({ error: `Failed to get user info` }, 400);
+		}
+		delete user.password
+
+		return c.json({"user" : user }, 200);
+	} catch (err) {
+		return c.json({ error: `Failed to get user info` }, 500);
+	}
 });
 
 // Links a user to a discord user_id with a user_id and a discord user_id. Useful if it was not previously done by create_user

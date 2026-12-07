@@ -223,7 +223,7 @@ app.post('/api/create_transaction', async (c) => {
 });
 
 // Returns the last N transactions done on a group to a specific user using the amount (N), group_id and user_id
-app.post('/api/get_user_transactions', async (c) => {
+app.get('/api/get_user_transactions', async (c) => {
 	try {
 		let { group_id, user_id, amount } = await c.req.json();
 		if (group_id == undefined || user_id == undefined || !id_pattern.test(group_id) || !id_pattern.test(user_id) || isNaN(amount)) {
@@ -242,7 +242,7 @@ app.post('/api/get_user_transactions', async (c) => {
 });
 
 // Returns the last N transactions done on a group using the length (N), group_id
-app.post('/api/get_group_transactions', async (c) => {
+app.get('/api/get_group_transactions', async (c) => {
 	try {
 		let { group_id, amount } = await c.req.json();
 		if (group_id == undefined || !id_pattern.test(group_id) || isNaN(amount)) {
@@ -260,9 +260,30 @@ app.post('/api/get_group_transactions', async (c) => {
 	}
 });
 
-// Returns the score a user has within a certain group with the group_id (or group_name) and the user_id
+// Returns the score a user has within a certain group with the group_id and the user_id
 app.get('/api/get_user_score', async (c) => {
-	return c.text('/api/all endpoint');
+	try {
+		let { group_id, user_id } = await c.req.json();
+		if (group_id == undefined || user_id == undefined || !id_pattern.test(group_id) || !id_pattern.test(user_id)) {
+			return c.json({ error: `Failed to get user score` }, 400);
+		}
+
+		const transaction_query = c.env.DB.prepare(`SELECT * FROM groups
+         WHERE group_id = \?1`)
+			.bind(group_id);
+		let group = (await transaction_query.run()).results[0];
+		if(group == undefined){
+			return c.json({ error: `Failed to get user score` }, 400);
+		}
+		let scores = JSON.parse(group.scores)
+		if(scores[user_id] == undefined){
+			return c.json({ error: `Failed to get user score` }, 400);
+		}
+
+		return c.json({"score" : scores[user_id] }, 200);
+	} catch (err) {
+		return c.json({ error: `Failed to get user score` }, 500);
+	}
 });
 
 // Returns a group's information using the group_id

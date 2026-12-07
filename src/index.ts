@@ -222,6 +222,45 @@ app.post('/api/create_transaction', async (c) => {
 	}
 });
 
+// Returns the last N transactions done on a group to a specific user using the amount (N), group_id and user_id
+app.post('/api/get_user_transactions', async (c) => {
+	try {
+		let { group_id, user_id, amount } = await c.req.json();
+		if (group_id == undefined || user_id == undefined || !id_pattern.test(group_id) || !id_pattern.test(user_id) || isNaN(amount)) {
+			return c.json({ error: `Failed to fetch transactions` }, 400);
+		}
+
+		const transaction_query = c.env.DB.prepare(`SELECT * FROM transactions
+         WHERE group_id = \?1 AND user_id =\?2 ORDER BY date LIMIT \?3`)
+			.bind(group_id, user_id, amount);
+		let transactions = (await transaction_query.run()).results;
+
+		return c.json({"length" : transactions.length, "transactions" : transactions }, 200);
+	} catch (err) {
+		return c.json({ error: `Failed to fetch transaction` }, 500);
+	}
+});
+
+// Returns the last N transactions done on a group using the length (N), group_id and user_id
+app.post('/api/get_group_transactions', async (c) => {
+	return c.text('/api/all endpoint');
+});
+
+// Returns the score a user has within a certain group with the group_id (or group_name) and the user_id
+app.get('/api/get_user_score', async (c) => {
+	return c.text('/api/all endpoint');
+});
+
+// Returns a group's information using the group_id
+app.get('/api/get_group_info', async (c) => {
+	return c.text('/api/all endpoint');
+});
+
+// Returns a user's information (excluding scores) using the user_id
+app.get('/api/get_user_info', async (c) => {
+	return c.text('/api/all endpoint');
+});
+
 // Links a user to a discord user_id with a user_id and a discord user_id. Useful if it was not previously done by create_user
 app.post('/api/discord/link_user', async (c) => {
 	return c.text('/api/all endpoint');
@@ -233,26 +272,6 @@ app.get('/api/discord/get_id', async (c) => {
 
 // Sets the default group for a user on discord using the discord_id and the group_id
 app.post('/api/discord/set_user_default_group', async (c) => {
-	return c.text('/api/all endpoint');
-});
-
-// Returns the score a user has within a certain group with the group_id (or group_name) and the user_id
-app.get('/api/user_score', async (c) => {
-	return c.text('/api/all endpoint');
-});
-
-// Returns all the groups the user is a part of using the user_id
-app.get('/api/user_groups', async (c) => {
-	return c.text('/api/all endpoint');
-});
-
-// Returns the last N transactions done on a group to a specific user using the length (N), group_id and user_id
-app.post('/api/get_user_transactions', async (c) => {
-	return c.text('/api/all endpoint');
-});
-
-// Returns the last N transactions done on a group using the length (N), group_id and user_id
-app.post('/api/get_group_transactions', async (c) => {
 	return c.text('/api/all endpoint');
 });
 

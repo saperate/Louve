@@ -241,9 +241,23 @@ app.post('/api/get_user_transactions', async (c) => {
 	}
 });
 
-// Returns the last N transactions done on a group using the length (N), group_id and user_id
+// Returns the last N transactions done on a group using the length (N), group_id
 app.post('/api/get_group_transactions', async (c) => {
-	return c.text('/api/all endpoint');
+	try {
+		let { group_id, amount } = await c.req.json();
+		if (group_id == undefined || !id_pattern.test(group_id) || isNaN(amount)) {
+			return c.json({ error: `Failed to fetch transactions` }, 400);
+		}
+
+		const transaction_query = c.env.DB.prepare(`SELECT * FROM transactions
+         WHERE group_id = \?1 ORDER BY date LIMIT \?2`)
+			.bind(group_id, amount);
+		let transactions = (await transaction_query.run()).results;
+
+		return c.json({"length" : transactions.length, "transactions" : transactions }, 200);
+	} catch (err) {
+		return c.json({ error: `Failed to fetch transaction` }, 500);
+	}
 });
 
 // Returns the score a user has within a certain group with the group_id (or group_name) and the user_id

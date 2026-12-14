@@ -34,7 +34,7 @@ CREATE TABLE IF NOT EXISTS `groups`
 	`group_id`       VARCHAR(36)  NOT NULL,
 	`group_name`     VARCHAR(255) NOT NULL,
 	`group_password` CHAR(60)     NOT NULL, /* Prevent randoms from joining your group */
-	`scores`         JSON         NOT NULL,
+	`scores`         JSON         NOT NULL, /* Acts as a list of all users and their scores */
 	/*{
 		user_id : VARCHAR(36) {
 	  		score : INT

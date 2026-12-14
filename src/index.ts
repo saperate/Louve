@@ -51,8 +51,8 @@ app.post('/api/create_user', async (c) => {
 // Creates a group using a group_name, group_password and user_id and returns its group_id
 app.post('/api/create_group', async (c) => {
 	try {
-		let { group_name, group_password, user_id } = await c.req.json();
-		if (group_name == undefined || group_password == undefined || user_id == undefined || !id_pattern.test(group_name) || !id_pattern.test(user_id)) {
+		let { group_name, group_password, user_id, author_id } = await c.req.json();
+		if (group_name == undefined || group_password == undefined || user_id == undefined || user_id != author_id || !id_pattern.test(group_name) || !id_pattern.test(user_id)) {
 			return c.json({ error: `Failed to create group` }, 400);
 		}
 
@@ -89,10 +89,11 @@ app.post('/api/create_group', async (c) => {
 
 // Adds a user to a group using the group_id, group_password and the user_id
 // Throws an error if the user is already part of a group of the same name, or if the group does not exist
+// the user should be the same as the author
 app.post('/api/add_user_to_group', async (c) => {
 	try {
-		let { group_id, group_password, user_id } = await c.req.json();
-		if (group_id == undefined || group_password == undefined || user_id == undefined || !id_pattern.test(group_id) || !id_pattern.test(user_id)) {
+		let { group_id, group_password, user_id, author_id } = await c.req.json();
+		if (group_id == undefined || group_password == undefined || user_id == undefined || user_id != author_id || !id_pattern.test(group_id) || !id_pattern.test(user_id)) {
 			return c.json({ error: `Failed to add user to group` }, 400);
 		}
 
@@ -114,7 +115,10 @@ app.post('/api/add_user_to_group', async (c) => {
 		if (!await bcrypt.compare(group_password, group.group_password)){
 			return c.json({ error: `Failed to add user to group` }, 400);
 		}
-		let new_score = JSON.parse(group.scores)
+		let new_score = JSON.parse(group.scores
+		if(!(author_id in new_score)){
+			return c.json({ error: `Failed to add user to group` }, 400);
+		}
 		new_score[user_id] = 0
 		user_groups[group.group_name] = group.group_id;
 
@@ -136,8 +140,8 @@ app.post('/api/add_user_to_group', async (c) => {
 // kicks a user from a group using the group_id, group_password and the user_id
 app.post('/api/kick_user_from_group', async (c) => {
 	try {
-		let { group_id, group_password, user_id } = await c.req.json();
-		if (group_id == undefined || group_password == undefined || user_id == undefined || !id_pattern.test(group_id) || !id_pattern.test(user_id)) {
+		let { group_id, group_password, user_id, author_id } = await c.req.json();
+		if (group_id == undefined || group_password == undefined || user_id == undefined || author_id == undefined || !id_pattern.test(author_id) || !id_pattern.test(group_id) || !id_pattern.test(user_id)) {
 			return c.json({ error: `Failed to kick user from group` }, 400);
 		}
 
@@ -145,7 +149,7 @@ app.post('/api/kick_user_from_group', async (c) => {
 		let group = (await group_query.run()).results[0];
 
 		if(group == undefined){
-			return c.json({ error: `Failed to kick user from group : group does not exist` }, 400);
+			return c.json({ error: `Failed to kick user from group` }, 400);
 		}
 
 		const user_query = c.env.DB.prepare(`SELECT groups FROM users WHERE user_id = \? LIMIT 1`).bind(user_id);
@@ -160,6 +164,9 @@ app.post('/api/kick_user_from_group', async (c) => {
 			return c.json({ error: `Failed to kick user from group` }, 400);
 		}
 		let new_score = JSON.parse(group.scores)
+		if(!(author_id in new_score)){
+			return c.json({ error: `Failed to kick user from group` }, 400);
+		}
 		delete new_score[user_id]
 		delete user_groups[group.group_name]
 
@@ -191,19 +198,22 @@ app.post('/api/create_transaction', async (c) => {
 		let group = (await group_query.run()).results[0];
 
 		if(group == undefined){
-			return c.json({ error: `Failed to create transaction : group does not exist` }, 400);
+			return c.json({ error: `Failed to create transaction` }, 400);
 		}
 
 		const user_query = c.env.DB.prepare(`SELECT groups FROM users WHERE user_id = \? LIMIT 1`).bind(user_id);
 		let user_groups = (await user_query.run()).results[0];
 		user_groups = JSON.parse(user_groups.groups)
 
-		if (user_groups == undefined || !(group.group_name in user_groups)) {
+		if (user_groups == undefined) {
 			return c.json({ error: `Failed to create transaction : user is non existent or not in group` }, 400);
 		}
 
 		let new_score = JSON.parse(group.scores)
-		 new_score[user_id] = new_score[user_id] + amount
+		if(!(author_id in new_score)){
+			return c.json({ error: `Failed to create transaction` }, 400);
+		}
+		new_score[user_id] = new_score[user_id] + amount
 		let uuid = uuidv7();
 
 		const group_update = c.env.DB.prepare(
@@ -225,8 +235,16 @@ app.post('/api/create_transaction', async (c) => {
 // Returns the last N transactions done on a group to a specific user using the amount (N), group_id and user_id
 app.get('/api/get_user_transactions', async (c) => {
 	try {
-		let { group_id, user_id, amount } = await c.req.json();
-		if (group_id == undefined || user_id == undefined || !id_pattern.test(group_id) || !id_pattern.test(user_id) || isNaN(amount)) {
+		let { group_id, user_id, amount, author_id } = await c.req.json();
+		if (group_id == undefined || user_id == undefined || author_id == undefined || !id_pattern.test(author_id) || !id_pattern.test(group_id) || !id_pattern.test(user_id) || isNaN(amount)) {
+			return c.json({ error: `Failed to fetch transactions` }, 400);
+		}
+
+		const group_query = c.env.DB.prepare(`SELECT * FROM groups WHERE group_id = \?1`).bind(group_id);
+		let group = (await group_query.run()).results[0];
+
+		// Check that the group exists and that the author is authorized to see that data (is in group)
+		if(group == undefined || !(author_id in JSON.parse(group.scores))){
 			return c.json({ error: `Failed to fetch transactions` }, 400);
 		}
 
@@ -244,8 +262,16 @@ app.get('/api/get_user_transactions', async (c) => {
 // Returns the last N transactions done on a group using the length (N), group_id
 app.get('/api/get_group_transactions', async (c) => {
 	try {
-		let { group_id, amount } = await c.req.json();
-		if (group_id == undefined || !id_pattern.test(group_id) || isNaN(amount)) {
+		let { group_id, amount, author_id } = await c.req.json();
+		if (group_id == undefined || !id_pattern.test(group_id) || isNaN(amount) || author_id == undefined || !id_pattern.test(author_id)) {
+			return c.json({ error: `Failed to fetch transactions` }, 400);
+		}
+
+		const group_query = c.env.DB.prepare(`SELECT * FROM groups WHERE group_id = \?1`).bind(group_id);
+		let group = (await group_query.run()).results[0];
+
+		// Check that the group exists and that the author is authorized to see that data (is in group)
+		if(group == undefined || !(author_id in JSON.parse(group.scores))){
 			return c.json({ error: `Failed to fetch transactions` }, 400);
 		}
 
@@ -263,8 +289,8 @@ app.get('/api/get_group_transactions', async (c) => {
 // Returns the score a user has within a certain group with the group_id and the user_id
 app.get('/api/get_user_score', async (c) => {
 	try {
-		let { group_id, user_id } = await c.req.json();
-		if (group_id == undefined || user_id == undefined || !id_pattern.test(group_id) || !id_pattern.test(user_id)) {
+		let { group_id, user_id, author_id } = await c.req.json();
+		if (group_id == undefined || user_id == undefined || !id_pattern.test(group_id) || !id_pattern.test(user_id) || author_id == undefined || !id_pattern.test(author_id)) {
 			return c.json({ error: `Failed to get user score` }, 400);
 		}
 
@@ -276,7 +302,7 @@ app.get('/api/get_user_score', async (c) => {
 			return c.json({ error: `Failed to get user score` }, 400);
 		}
 		let scores = JSON.parse(group.scores)
-		if(scores[user_id] == undefined){
+		if(scores[user_id] == undefined || !(author_id in scores)){
 			return c.json({ error: `Failed to get user score` }, 400);
 		}
 
@@ -289,8 +315,8 @@ app.get('/api/get_user_score', async (c) => {
 // Returns a group's information using the group_id
 app.get('/api/get_group_info', async (c) => {
 	try {
-		let { group_id } = await c.req.json();
-		if (group_id == undefined || !id_pattern.test(group_id)) {
+		let { group_id, author_id } = await c.req.json();
+		if (group_id == undefined || !id_pattern.test(group_id) || author_id == undefined || !id_pattern.test(author_id)) {
 			return c.json({ error: `Failed to get group info` }, 400);
 		}
 
@@ -298,6 +324,10 @@ app.get('/api/get_group_info', async (c) => {
 			.bind(group_id);
 		let group = (await group_query.run()).results[0];
 		if(group == undefined){
+			return c.json({ error: `Failed to get group info` }, 400);
+		}
+		let scores = JSON.parse(group.scores)
+		if(!(author_id in scores)){
 			return c.json({ error: `Failed to get group info` }, 400);
 		}
 		delete group.group_password
@@ -311,8 +341,8 @@ app.get('/api/get_group_info', async (c) => {
 // Returns a user's information (excluding scores) using the user_id
 app.get('/api/get_user_info', async (c) => {
 	try {
-		let { user_id } = await c.req.json();
-		if (user_id == undefined || !id_pattern.test(user_id)) {
+		let { user_id, author_id } = await c.req.json();
+		if (user_id == undefined || !id_pattern.test(user_id) || user_id != author_id) {
 			return c.json({ error: `Failed to get user info` }, 400);
 		}
 
@@ -333,8 +363,8 @@ app.get('/api/get_user_info', async (c) => {
 // Links a user to a discord user_id with a user_id and a discord user_id. Useful if it was not previously done by create_user
 app.post('/api/discord/link_user', async (c) => {
 	try {
-		let { user_id, discord_id } = await c.req.json();
-		if (user_id == undefined || !id_pattern.test(user_id) || isNaN(discord_id)) {
+		let { user_id, discord_id, author_id } = await c.req.json();
+		if (user_id == undefined || !id_pattern.test(user_id) || isNaN(discord_id) || user_id != author_id) {
 			return c.json({ error: `Failed to link user to discord account` }, 400);
 		}
 
@@ -357,7 +387,7 @@ app.post('/api/discord/link_user', async (c) => {
 // Returns the user_id and default group_id using the discord_id
 app.get('/api/discord/get_link_user_info', async (c) => {
 	try {
-		let { discord_id } = await c.req.json();
+		let { discord_id, author_id } = await c.req.json();
 		if (isNaN(discord_id)) {
 			return c.json({ error: `Failed to get user info from discord_id` }, 400);
 		}
@@ -365,7 +395,7 @@ app.get('/api/discord/get_link_user_info', async (c) => {
 		const link_query = c.env.DB.prepare(`SELECT * FROM discord_integration WHERE discord_user_id = \?1`)
 			.bind(discord_id);
 		let link = (await link_query.run()).results[0];
-		if(link == undefined){
+		if(link == undefined || link.user_id != author_id){
 			return c.json({ error: `Failed to get user info from discord_id` }, 400);
 		}
 
@@ -378,13 +408,14 @@ app.get('/api/discord/get_link_user_info', async (c) => {
 // Sets the default group for a user on discord using the discord_id and the group_id
 app.post('/api/discord/set_user_default_group', async (c) => {
 	try {
-		let { discord_id, group_id } = await c.req.json();
+		let { discord_id, group_id, author_id } = await c.req.json();
 		if (group_id == undefined || !id_pattern.test(group_id) || isNaN(discord_id)) {
 			return c.json({ error: `Failed to set user default group` }, 400);
 		}
 
-		const link_query = c.env.DB.prepare(`UPDATE discord_integration SET default_group_id = \?1 WHERE discord_user_id = \?2`)
-			.bind(group_id, discord_id);
+		const link_query = c.env.DB.prepare(
+			`UPDATE discord_integration SET default_group_id = \?1 WHERE discord_user_id = \?2 AND user_id = \?3`)
+			.bind(group_id, discord_id, author_id);
 		await link_query.run()
 
 		return c.json({}, 200);

@@ -387,7 +387,7 @@ app.post('/api/discord/link_user', async (c) => {
 // Returns the user_id and default group_id using the discord_id
 app.get('/api/discord/get_link_user_info', async (c) => {
 	try {
-		let { discord_id, author_id } = await c.req.json();
+		let { discord_id } = await c.req.json();
 		if (isNaN(discord_id)) {
 			return c.json({ error: `Failed to get user info from discord_id` }, 400);
 		}
@@ -395,7 +395,7 @@ app.get('/api/discord/get_link_user_info', async (c) => {
 		const link_query = c.env.DB.prepare(`SELECT * FROM discord_integration WHERE discord_user_id = \?1`)
 			.bind(discord_id);
 		let link = (await link_query.run()).results[0];
-		if(link == undefined || link.user_id != author_id){
+		if(link == undefined){
 			return c.json({ error: `Failed to get user info from discord_id` }, 400);
 		}
 

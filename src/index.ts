@@ -226,7 +226,7 @@ app.post('/api/create_transaction', async (c) => {
 			.bind(uuid, group_id, user_id, author_id, reason == undefined ? "" : reason, amount);
 		await create_transaction.run();
 
-		return c.json({ transaction_id: uuid }, 200);
+		return c.json({ transaction_id: uuid, new_score: new_score[user_id], group_name: group.group_name }, 200);
 	} catch (err) {
 		return c.json({ error: `Failed to create transaction` }, 500);
 	}

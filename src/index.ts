@@ -233,7 +233,7 @@ app.post('/api/create_transaction', async (c) => {
 });
 
 // Returns the last N transactions done on a group to a specific user using the amount (N), group_id and user_id
-app.get('/api/get_user_transactions', async (c) => {
+app.post('/api/get_user_transactions', async (c) => {
 	try {
 		let { group_id, user_id, amount, author_id } = await c.req.json();
 		if (group_id == undefined || user_id == undefined || author_id == undefined || !id_pattern.test(author_id) || !id_pattern.test(group_id) || !id_pattern.test(user_id) || isNaN(amount)) {
@@ -260,7 +260,7 @@ app.get('/api/get_user_transactions', async (c) => {
 });
 
 // Returns the last N transactions done on a group using the length (N), group_id
-app.get('/api/get_group_transactions', async (c) => {
+app.post('/api/get_group_transactions', async (c) => {
 	try {
 		let { group_id, amount, author_id } = await c.req.json();
 		if (group_id == undefined || !id_pattern.test(group_id) || isNaN(amount) || author_id == undefined || !id_pattern.test(author_id)) {
@@ -287,7 +287,7 @@ app.get('/api/get_group_transactions', async (c) => {
 });
 
 // Returns the score a user has within a certain group with the group_id and the user_id
-app.get('/api/get_user_score', async (c) => {
+app.post('/api/get_user_score', async (c) => {
 	try {
 		let { group_id, user_id, author_id } = await c.req.json();
 		if (group_id == undefined || user_id == undefined || !id_pattern.test(group_id) || !id_pattern.test(user_id) || author_id == undefined || !id_pattern.test(author_id)) {
@@ -313,7 +313,7 @@ app.get('/api/get_user_score', async (c) => {
 });
 
 // Returns a group's information using the group_id
-app.get('/api/get_group_info', async (c) => {
+app.post('/api/get_group_info', async (c) => {
 	try {
 		let { group_id, author_id } = await c.req.json();
 		if (group_id == undefined || !id_pattern.test(group_id) || author_id == undefined || !id_pattern.test(author_id)) {
@@ -339,7 +339,7 @@ app.get('/api/get_group_info', async (c) => {
 });
 
 // Returns a user's information (excluding scores) using the user_id
-app.get('/api/get_user_info', async (c) => {
+app.post('/api/get_user_info', async (c) => {
 	try {
 		let { user_id, author_id } = await c.req.json();
 		if (user_id == undefined || !id_pattern.test(user_id) || user_id != author_id) {
@@ -385,7 +385,7 @@ app.post('/api/discord/link_user', async (c) => {
 });
 
 // Returns the user_id and default group_id using the discord_id
-app.get('/api/discord/get_link_user_info', async (c) => {
+app.post('/api/discord/get_link_user_info', async (c) => {
 	try {
 		let { discord_id } = await c.req.json();
 		if (isNaN(discord_id)) {

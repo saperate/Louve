@@ -389,14 +389,14 @@ app.post('/api/discord/get_link_user_info', async (c) => {
 	try {
 		let { discord_id } = await c.req.json();
 		if (isNaN(discord_id)) {
-			return c.json({ error: `Failed to get user info from discord_id` }, 400);
+			return c.json({ error: `Failed to get user info from discord_id : discord_id is not a number` }, 400);
 		}
 
 		const link_query = c.env.DB.prepare(`SELECT * FROM discord_integration WHERE discord_user_id = \?1`)
 			.bind(discord_id);
 		let link = (await link_query.run()).results[0];
 		if(link == undefined){
-			return c.json({ error: `Failed to get user info from discord_id` }, 400);
+			return c.json({ error: `Failed to get user info from discord_id : user does not exist` }, 400);
 		}
 
 		return c.json(link, 200);

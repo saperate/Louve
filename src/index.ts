@@ -115,7 +115,7 @@ app.post('/api/add_user_to_group', async (c) => {
 		if (!await bcrypt.compare(group_password, group.group_password)){
 			return c.json({ error: `Failed to add user to group` }, 400);
 		}
-		let new_score = JSON.parse(group.scores
+		let new_score = JSON.parse(group.scores);
 		if(!(author_id in new_score)){
 			return c.json({ error: `Failed to add user to group` }, 400);
 		}

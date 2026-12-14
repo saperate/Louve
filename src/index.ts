@@ -23,9 +23,9 @@ app.use('*', prettyJSON(), logger(), async (c, next) => {
 // Creates a user using a username, password (optional, will be hashed) and discord user id (optional) returns the user_id
 app.post('/api/create_user', async (c) => {
 	try {
-		let { display_name, password, discord_user_id } = await c.req.json();
+		let { display_name, password, discord_id } = await c.req.json();
 		if (display_name == undefined || !name_pattern.test(display_name)) {
-			return c.json({ error: `Failed to create user` }, 400);
+			return c.json({ error: `Failed to create user : bad arguments` }, 400);
 		}
 
 		//Here we already add the quotes so that the hashed can literally be NULL if there is nothing or '[hashed]' if there is
@@ -37,28 +37,28 @@ app.post('/api/create_user', async (c) => {
 	   VALUES (\?1, \?2, \?3)`).bind(uuid, display_name, hashed_password);
 		await user_insert.run();
 
-		if (discord_user_id != undefined) {
-			const insert_user_discord = c.env.DB.prepare(`INSERT INTO discord_integration (discord_user_id, user_id)
-						   VALUES (\?1, \?2`).bind(discord_user_id, uuid);
+		if (discord_id != undefined) {
+			const insert_user_discord = c.env.DB.prepare(`INSERT INTO discord_integration (discord_user_id, user_id, default_group_id)
+						   VALUES (\?1, \?2, NULL)`).bind(discord_id, uuid);
 			await insert_user_discord.run();
 		}
 		return c.json({ user_id: uuid }, 200);
 	} catch (err) {
-		return c.json({ error: `Failed to create user` }, 500);
+		return c.json({ error: `Failed to create user : ${err}` }, 500);
 	}
 });
 
 // Creates a group using a group_name, group_password and user_id and returns its group_id
 app.post('/api/create_group', async (c) => {
 	try {
-		let { group_name, group_password, user_id, author_id } = await c.req.json();
-		if (group_name == undefined || group_password == undefined || user_id == undefined || user_id != author_id || !id_pattern.test(group_name) || !id_pattern.test(user_id)) {
+		let { group_name, group_password, author_id } = await c.req.json();
+		if (group_name == undefined || group_password == undefined  || !id_pattern.test(group_name) || !id_pattern.test(author_id)) {
 			return c.json({ error: `Failed to create group` }, 400);
 		}
 
 		const user_query = c.env.DB.prepare(`SELECT groups
 										 FROM users
-										 WHERE user_id = \'${user_id}\' LIMIT 1`);
+										 WHERE user_id = \'${author_id}\' LIMIT 1`);
 		const { results } = await user_query.run();
 		const groups = JSON.parse(results[0].groups);
 
@@ -68,7 +68,7 @@ app.post('/api/create_group', async (c) => {
 
 		let hashed_password = await bcrypt.hash(group_password, 10);
 		let uuid = uuidv7();
-		let score = `{ \"${user_id}\": \"0\" }`;
+		let score = `{ \"${author_id}\": \"0\" }`;
 		groups[group_name] = uuid;
 
 		const group_insert = c.env.DB.prepare(
@@ -78,12 +78,12 @@ app.post('/api/create_group', async (c) => {
 
 		const user_update = c.env.DB.prepare(
 			`UPDATE users SET groups = \?1 WHERE user_id = \?2`
-		).bind(JSON.stringify(groups), user_id);
+		).bind(JSON.stringify(groups), author_id);
 		await user_update.run();
 
 		return c.json({ group_id: uuid }, 200);
 	} catch (err) {
-		return c.json({ error: `Failed to create group` }, 500);
+		return c.json({ error: `Failed to create group ${err}` }, 500);
 	}
 });
 
@@ -94,7 +94,7 @@ app.post('/api/add_user_to_group', async (c) => {
 	try {
 		let { group_id, group_password, user_id, author_id } = await c.req.json();
 		if (group_id == undefined || group_password == undefined || user_id == undefined || user_id != author_id || !id_pattern.test(group_id) || !id_pattern.test(user_id)) {
-			return c.json({ error: `Failed to add user to group` }, 400);
+			return c.json({ error: `Failed to add user to group : invalid parameters` }, 400);
 		}
 
 		const group_query = c.env.DB.prepare(`SELECT * FROM groups WHERE group_id = \?1`).bind(group_id);
@@ -116,9 +116,6 @@ app.post('/api/add_user_to_group', async (c) => {
 			return c.json({ error: `Failed to add user to group` }, 400);
 		}
 		let new_score = JSON.parse(group.scores);
-		if(!(author_id in new_score)){
-			return c.json({ error: `Failed to add user to group` }, 400);
-		}
 		new_score[user_id] = 0
 		user_groups[group.group_name] = group.group_id;
 
@@ -201,7 +198,8 @@ app.post('/api/create_transaction', async (c) => {
 			return c.json({ error: `Failed to create transaction` }, 400);
 		}
 
-		const user_query = c.env.DB.prepare(`SELECT groups FROM users WHERE user_id = \? LIMIT 1`).bind(user_id);
+		const user_query = c.env.DB.prepare(
+			`SELECT groups FROM users WHERE user_id = \? LIMIT 1`).bind(user_id);
 		let user_groups = (await user_query.run()).results[0];
 		user_groups = JSON.parse(user_groups.groups)
 
@@ -213,7 +211,7 @@ app.post('/api/create_transaction', async (c) => {
 		if(!(author_id in new_score)){
 			return c.json({ error: `Failed to create transaction` }, 400);
 		}
-		new_score[user_id] = new_score[user_id] + amount
+		new_score[user_id] = Number(new_score[user_id]) + amount
 		let uuid = uuidv7();
 
 		const group_update = c.env.DB.prepare(
@@ -228,7 +226,8 @@ app.post('/api/create_transaction', async (c) => {
 
 		return c.json({ transaction_id: uuid, new_score: new_score[user_id], group_name: group.group_name }, 200);
 	} catch (err) {
-		return c.json({ error: `Failed to create transaction` }, 500);
+		console.log(err)
+		return c.json({ error: `Failed to create transaction: ${err}` }, 500);
 	}
 });
 

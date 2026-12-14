@@ -40,10 +40,10 @@
 	 */
 	// "services": [  {   "binding": "MY_SERVICE",   "service": "my-service"  } ]
 	"d1_databases": [
-                  {
-                    "binding": "DB", // i.e. available in your Worker on env.DB
-                    "database_name": "louve-db",
-                    "database_id": "48d15b78-6107-4ef9-be57-cfed78df72f5"
-                  }
-                ]
+		{
+			"binding": "DB", // i.e. available in your Worker on env.DB
+			"database_name": "louve-db",
+			"database_id": "48d15b78-6107-4ef9-be57-cfed78df72f5"
+		}
+	]
 }

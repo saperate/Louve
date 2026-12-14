@@ -142,11 +142,12 @@ app.post('/api/kick_user_from_group', async (c) => {
 			return c.json({ error: `Failed to kick user from group` }, 400);
 		}
 
-		const group_query = c.env.DB.prepare(`SELECT * FROM groups WHERE group_id = \?1`).bind(group_id);
+		const group_query = c.env.DB.prepare(`SELECT * FROM groups WHERE group_id = \?1`)
+			.bind(group_id);
 		let group = (await group_query.run()).results[0];
 
 		if(group == undefined){
-			return c.json({ error: `Failed to kick user from group` }, 400);
+			return c.json({ error: `Failed to kick user from group : group does not exist` }, 400);
 		}
 
 		const user_query = c.env.DB.prepare(`SELECT groups FROM users WHERE user_id = \? LIMIT 1`).bind(user_id);
@@ -178,7 +179,8 @@ app.post('/api/kick_user_from_group', async (c) => {
 
 		return c.json({ group_name: group.group_name }, 200);
 	} catch (err) {
-		return c.json({ error: `Failed to kick user from group` }, 500);
+		console.log(err)
+		return c.json({ error: `Failed to kick user from group ${err}` }, 500);
 	}
 });
 
@@ -419,7 +421,7 @@ app.post('/api/discord/set_user_default_group', async (c) => {
 
 		return c.json({}, 200);
 	} catch (err) {
-		return c.json({ error: `Failed to set user default group` }, 500);
+		return c.json({ error: `Failed to set user default group ${err}` }, 500);
 	}
 });
 

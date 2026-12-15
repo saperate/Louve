@@ -168,10 +168,17 @@ app.post('/api/kick_user_from_group', async (c) => {
 		delete new_score[user_id]
 		delete user_groups[group.group_name]
 
-		const group_update = c.env.DB.prepare(
-			`UPDATE groups SET scores = \?1 WHERE group_id = \?2`)
-			.bind(JSON.stringify(new_score), group.group_id);
-		await group_update.run();
+		if(Object.keys(new_score).length == 0){ // If the group is now empty, delete it
+			const group_update = c.env.DB.prepare(
+				`DELETE from groups where group_id = \?1`)
+				.bind(group.group_id);
+			await group_update.run();
+		}else {
+			const group_update = c.env.DB.prepare(
+				`UPDATE groups SET scores = \?1 WHERE group_id = \?2`)
+				.bind(JSON.stringify(new_score), group.group_id);
+			await group_update.run();
+		}
 
 		const user_update = c.env.DB.prepare(`UPDATE users SET groups = \?1 WHERE user_id = \?2`)
 			.bind(JSON.stringify(user_groups), user_id);

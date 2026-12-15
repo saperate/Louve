@@ -257,7 +257,7 @@ app.post('/api/get_user_transactions', async (c) => {
 		}
 
 		const transaction_query = c.env.DB.prepare(`SELECT * FROM transactions
-         WHERE group_id = \?1 AND user_id =\?2 ORDER BY date LIMIT \?3`)
+         WHERE group_id = \?1 AND user_id =\?2 ORDER BY date desc LIMIT \?3`)
 			.bind(group_id, user_id, amount);
 		let transactions = (await transaction_query.run()).results;
 
@@ -284,11 +284,11 @@ app.post('/api/get_group_transactions', async (c) => {
 		}
 
 		const transaction_query = c.env.DB.prepare(`SELECT * FROM transactions
-         WHERE group_id = \?1 ORDER BY date LIMIT \?2`)
+         WHERE group_id = \?1 ORDER BY date desc LIMIT \?2`)
 			.bind(group_id, amount);
 		let transactions = (await transaction_query.run()).results;
 
-		return c.json({"length" : transactions.length, "transactions" : transactions }, 200);
+		return c.json({"length" : transactions.length, "transactions" : transactions, "group_name" : group.group_name }, 200);
 	} catch (err) {
 		return c.json({ error: `Failed to fetch transaction` }, 500);
 	}
